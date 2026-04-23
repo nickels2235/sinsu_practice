@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>進数変換 無限ドリル＋折り畳み電卓（1文字消し対応）</title>
+<style>
+ body { font-family: sans-serif; margin: 12px; }
+ h1 { font-size: 20px; margin-bottom: 4px; }
+ .stats { margin: 8px 0; padding: 8px; background: #f0f0f0; font-size: 14px; }
+ .problem { margin-bottom: 16px; border-bottom: 1px solid #ccc; padding-bottom: 8px; }
+ textarea { width: 100%; height: 48px; font-size: 14px; }
+ .result { font-weight: bold; margin-top: 4px; }
+ #nextBtn { display:none; font-size:16px; padding:8px 16px; }
+
+ #calc{position:fixed;left:10px;top:70px;width:220px;border:2px solid #333;background:#fff;z-index:1000;}
+ #calcHeader{background:#333;color:#fff;padding:6px;font-size:14px;display:flex;justify-content:space-between;align-items:center;cursor:move;}
+ #calcHeader span{cursor:pointer;font-weight:bold;}
+ #calcBody{padding:8px;}
+ #calc input{width:100%;height:40px;font-size:16px;text-align:right;margin-bottom:6px;}
+ #calc button{width:22%;height:36px;margin:1%;font-size:16px;}
+ #resize{width:14px;height:14px;background:#333;position:absolute;right:0;bottom:0;cursor:se-resize;}
+ .collapsed #calcBody,.collapsed #resize{display:none;}
+</style>
+</head>
+<body>
+<h1>進数変換 無限ドリル</h1>
+<div class="stats">正解:<span id="correct">0</span> ｜ 回答:<span id="total">0</span> ｜ 正答率:<span id="rate">0</span>% ｜ 連続:<span id="streak">0</span></div>
+<p id="pageInfo"></p>
+<div id="problems"></div>
+<button id="nextBtn" onclick="generatePage()">次の10問へ</button>
+
+<div id="calc">
+ <div id="calcHeader">📱 電卓 <span onclick="toggleCalc()">−</span></div>
+ <div id="calcBody">
+  <input id="display" readonly>
+  <div>
+   <button onclick="press('7')">7</button><button onclick="press('8')">8</button><button onclick="press('9')">9</button><button onclick="press('/')">÷</button>
+   <button onclick="press('4')">4</button><button onclick="press('5')">5</button><button onclick="press('6')">6</button><button onclick="press('*')">×</button>
+   <button onclick="press('1')">1</button><button onclick="press('2')">2</button><button onclick="press('3')">3</button><button onclick="press('-')">−</button>
+   <button onclick="press('0')">0</button><button onclick="press('.')">.</button><button onclick="pow()">^</button><button onclick="press('+')">＋</button>
+   <button onclick="backspace()">⌫</button><button onclick="clearDisp()">C</button><button onclick="calcRes()" style="width:48%">＝</button>
+  </div>
+ </div>
+ <div id="resize"></div>
+</div>
+
+<script>
+/* ===== 電卓 ===== */
+let exp='';const disp=document.getElementById('display');
+function press(v){exp+=v;disp.value=exp;}
+function backspace(){exp=exp.slice(0,-1);disp.value=exp;}
+function pow(){exp+='**';disp.value=exp;}
+function clearDisp(){exp='';disp.value='';}
+function calcRes(){try{exp=eval(exp).toString();disp.value=exp;}catch{disp.value='ERR';exp='';}}
+function toggleCalc(){calc.classList.toggle('collapsed');save();}
+
+/* ===== ドラッグ＆保存 ===== */
+const calc=document.getElementById('calc'),header=document.getElementById('calcHeader'),resize=document.getElementById('resize');
+let dx,dy,drag=false,rs=false;
+const save=()=>localStorage.setItem('calcState',JSON.stringify({x:calc.style.left,y:calc.style.top,w:calc.style.width,c:calc.classList.contains('collapsed')}));
+(function load(){const s=JSON.parse(localStorage.getItem('calcState')||'{}');if(s.x){calc.style.left=s.x;calc.style.top=s.y;calc.style.width=s.w;if(s.c)calc.classList.add('collapsed');}})();
+header.addEventListener('pointerdown',e=>{drag=true;dx=e.clientX-calc.offsetLeft;dy=e.clientY-calc.offsetTop;});
+document.addEventListener('pointermove',e=>{if(drag){calc.style.left=e.clientX-dx+'px';calc.style.top=e.clientY-dy+'px';}});
+document.addEventListener('pointerup',()=>{if(drag){drag=false;save();}if(rs){rs=false;save();}});
+resize.addEventListener('pointerdown',e=>{rs=true;dx=e.clientX;});
+document.addEventListener('pointermove',e=>{if(rs){calc.style.width=Math.max(160,calc.offsetWidth+(e.clientX-dx))+'px';dx=e.clientX;}});
+
+/* ===== ドリル ===== */
+let page=0,answered=0,correct=0,total=0,streak=0;
+function r(m,n){return Math.floor(Math.random()*(n-m+1))+m;}
+function upd(){correctEl.textContent=correct;totalEl.textContent=total;rateEl.textContent=total?Math.round(correct/total*100):0;streakEl.textContent=streak;}
+function gen(){const t=r(1,4);let q,a;if(t===1){let n=r(4,31);q=`${n.toString(2)}₂=＿＿₁₀`;a=n+'';}if(t===2){let n=r(4,31);q=`${n}₁₀=＿＿₂`;a=n.toString(2);}if(t===3){let n=r(10,255);q=`${n}₁₀=＿＿₁₆`;a=n.toString(16).toUpperCase();}if(t===4){let n=r(10,255);q=`${n.toString(16).toUpperCase()}₁₆=＿＿₁₀`;a=n+'';}return{q,a};}
+function generatePage(){page++;answered=0;problems.innerHTML='';nextBtn.style.display='none';pageInfo.textContent=`第${page}セット（10問）`;
+for(let i=1;i<=10;i++){const p=gen();const d=document.createElement('div');d.className='problem';
+d.innerHTML=`<p>問題${i}：${p.q}</p><textarea></textarea><br><button>判定</button><div class=result></div>`;
+const ta=d.querySelector('textarea'),res=d.querySelector('.result');
+d.querySelector('button').onclick=()=>{if(res.textContent)return;total++;answered++;
+if(ta.value.trim().toUpperCase()===p.a){res.textContent='正解！';res.style.color='green';correct++;streak++;}else{res.textContent=`不正解… 正解は ${p.a}`;res.style.color='red';streak=0;}upd();if(answered===10)nextBtn.style.display='block';};problems.appendChild(d);}upd();}
+const problems=document.getElementById('problems'),pageInfo=document.getElementById('pageInfo'),nextBtn=document.getElementById('nextBtn'),
+correctEl=document.getElementById('correct'),totalEl=document.getElementById('total'),rateEl=document.getElementById('rate'),streakEl=document.getElementById('streak');
+
+generatePage();
+</script>
+</body>
+</html>
